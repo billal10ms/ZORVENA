@@ -358,14 +358,14 @@ Examine the user's exact spoken utterance carefully. Do NOT invent errors if the
     const ai = getAI();
 
     const runModel = async (
-      model: "gemini-4-hydrogen" | "gemini-3.1-flash-lite" | "gemini-2.5-flash"
+      model: "gemini-3.1-flash-lite" | "gemini-4-hydrogen" | "gemini-3.8-flash"
     ) => {
       const timeoutMs =
-        model === "gemini-2.5-flash"
-          ? 12000
+        model === "gemini-3.8-flash"
+          ? 14000
           : model === "gemini-4-hydrogen"
-            ? 8000
-            : 6000;
+            ? 10000
+            : 9000;
       const runOnce = () =>
         withTimeoutAbort(timeoutMs, (abortSignal) =>
           ai.models.generateContent({
@@ -374,9 +374,7 @@ Examine the user's exact spoken utterance carefully. Do NOT invent errors if the
             config: {
               ...(model === "gemini-4-hydrogen"
                 ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-                : model === "gemini-2.5-flash"
-                  ? { thinkingConfig: { thinkingBudget: 0 } }
-                  : {}),
+                : {}),
               systemInstruction,
               responseMimeType: "application/json",
               responseSchema: GRAMMAR_ANALYSIS_SCHEMA,
@@ -393,11 +391,11 @@ Examine the user's exact spoken utterance carefully. Do NOT invent errors if the
     };
 
     const models: Array<
-      "gemini-3.1-flash-lite" | "gemini-4-hydrogen" | "gemini-2.5-flash"
+      "gemini-3.1-flash-lite" | "gemini-4-hydrogen" | "gemini-3.8-flash"
     > =
       Date.now() < loadHydrogenCooldownUntil()
-        ? ["gemini-3.1-flash-lite", "gemini-2.5-flash"]
-        : ["gemini-3.1-flash-lite", "gemini-4-hydrogen", "gemini-2.5-flash"];
+        ? ["gemini-3.1-flash-lite", "gemini-3.8-flash"]
+        : ["gemini-3.1-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash"];
 
     let raw: string | undefined;
     for (let i = 0; i < models.length; i++) {
@@ -406,10 +404,8 @@ Examine the user's exact spoken utterance carefully. Do NOT invent errors if the
         raw = await runModel(model);
         break;
       } catch (err) {
-        if (model === "gemini-4-hydrogen" && isFallbackEligible(err)) {
-          saveHydrogenCooldownUntil(
-            Date.now() + (isQuotaError(err) ? COOLDOWN_MS : 3 * 60 * 1000)
-          );
+        if (model === "gemini-4-hydrogen" && isFallbackEligible(err) && isQuotaError(err)) {
+          saveHydrogenCooldownUntil(Date.now() + COOLDOWN_MS);
         }
         if (!isFallbackEligible(err) || i === models.length - 1) {
           throw err;

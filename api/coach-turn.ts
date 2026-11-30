@@ -481,10 +481,10 @@ export default async function handler(req: ReqWithBody, res: ServerResponse) {
     const coachSystem = `${buildInstruction(partnerId, strictness, topic)}
 Additionally, return accurate structured grammar analysis in JSON. Do not flag punctuation omissions in voice transcripts as mistakes.`;
 
-    // Order lowest-latency models first, skipping cooled-down models in memory/tmp
+    // Order lowest-latency supported models first, skipping cooled-down models in memory/tmp
     const allModels: Array<
-      "gemini-3.1-flash-lite" | "gemini-4-hydrogen" | "gemini-2.5-flash"
-    > = ["gemini-3.1-flash-lite", "gemini-4-hydrogen", "gemini-2.5-flash"];
+      "gemini-3.1-flash-lite" | "gemini-4-hydrogen" | "gemini-3.8-flash"
+    > = ["gemini-3.1-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash"];
     const now = Date.now();
     const activeModels = allModels.filter((m) => {
       if (m === "gemini-3.1-flash-lite" && now < cooldownState.flashLiteCooldownUntil) {
@@ -496,18 +496,18 @@ Additionally, return accurate structured grammar analysis in JSON. Do not flag p
       return true;
     });
     const modelsToTry =
-      activeModels.length > 0 ? activeModels : ["gemini-2.5-flash" as const];
+      activeModels.length > 0 ? activeModels : allModels;
 
     let coachRaw: string | undefined;
     for (let i = 0; i < modelsToTry.length; i++) {
       const model = modelsToTry[i];
       try {
         const timeoutMs =
-          model === "gemini-2.5-flash"
-            ? 12000
+          model === "gemini-3.8-flash"
+            ? 14000
             : model === "gemini-4-hydrogen"
-              ? 8000
-              : 6000;
+              ? 10000
+              : 9000;
         const runOnce = () =>
           withTimeoutAbort(timeoutMs, (abortSignal) =>
             ai.models.generateContent({
@@ -516,9 +516,7 @@ Additionally, return accurate structured grammar analysis in JSON. Do not flag p
               config: {
                 ...(model === "gemini-4-hydrogen"
                   ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-                  : model === "gemini-2.5-flash"
-                    ? { thinkingConfig: { thinkingBudget: 0 } }
-                    : {}),
+                  : {}),
                 systemInstruction: coachSystem,
                 responseMimeType: "application/json",
                 responseSchema: MULTIMODAL_COACH_TURN_SCHEMA,
@@ -531,13 +529,12 @@ Additionally, return accurate structured grammar analysis in JSON. Do not flag p
         coachRaw = resp.text;
         break;
       } catch (err) {
-        if (isFallbackEligible(err)) {
-          const ttl = isQuotaError(err) ? COOLDOWN_MS : 5 * 60 * 1000;
+        if (isFallbackEligible(err) && isQuotaError(err)) {
           if (model === "gemini-3.1-flash-lite") {
-            cooldownState.flashLiteCooldownUntil = Date.now() + ttl;
+            cooldownState.flashLiteCooldownUntil = Date.now() + COOLDOWN_MS;
             persistCooldownState(cooldownState);
           } else if (model === "gemini-4-hydrogen") {
-            cooldownState.hydrogenCooldownUntil = Date.now() + ttl;
+            cooldownState.hydrogenCooldownUntil = Date.now() + COOLDOWN_MS;
             persistCooldownState(cooldownState);
           }
         }
@@ -601,27 +598,18 @@ Additionally, return accurate structured grammar analysis in JSON. Do not flag p
         : "Warm, friendly, expressive female English speaking coach with clear pronunciation";
 
     const ttsModels: Array<
-      | "gemini-3.8-flash-lite-tts"
-      | "gemini-3.8-flash-tts"
-      | "gemini-2.5-flash-preview-tts"
+      "gemini-3.8-flash-lite-tts" | "gemini-3.8-flash-tts"
     > =
       Date.now() < cooldownState.ttsLiteCooldownUntil
-        ? ["gemini-2.5-flash-preview-tts", "gemini-3.8-flash-tts"]
-        : [
-            "gemini-3.8-flash-lite-tts",
-            "gemini-2.5-flash-preview-tts",
-            "gemini-3.8-flash-tts",
-          ];
+        ? ["gemini-3.8-flash-tts"]
+        : ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
 
     try {
       for (let i = 0; i < ttsModels.length; i++) {
         const model = ttsModels[i];
         try {
-          const tMs = model === "gemini-3.8-flash-lite-tts" ? 4500 : 12000;
-          const part =
-            model === "gemini-2.5-flash-preview-tts"
-              ? { text: replyText }
-              : { text: replyText, speechMetadata: { style } };
+          const tMs = model === "gemini-3.8-flash-lite-tts" ? 8000 : 15000;
+          const part = { text: replyText, speechMetadata: { style } };
           const resTts = await withTimeoutAbort(tMs, (abortSignal) =>
             ai.models.generateContent({
               model,

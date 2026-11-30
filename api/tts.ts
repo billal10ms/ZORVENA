@@ -238,19 +238,13 @@ function ensureWavBase64(base64Audio: string): string {
 
 async function callTtsModel(
   ai: GoogleGenAI,
-  model:
-    | "gemini-3.8-flash-lite-tts"
-    | "gemini-3.8-flash-tts"
-    | "gemini-2.5-flash-preview-tts",
+  model: "gemini-3.8-flash-lite-tts" | "gemini-3.8-flash-tts",
   text: string,
   style: string,
   voiceName: "Charon" | "Kore"
 ): Promise<string> {
-  const timeoutMs = model === "gemini-3.8-flash-lite-tts" ? 4500 : 12000;
-  const part =
-    model === "gemini-2.5-flash-preview-tts"
-      ? { text }
-      : { text, speechMetadata: { style } };
+  const timeoutMs = model === "gemini-3.8-flash-lite-tts" ? 8000 : 15000;
+  const part = { text, speechMetadata: { style } };
 
   const response = await withTimeoutAbort(timeoutMs, (abortSignal) =>
     ai.models.generateContent({
@@ -349,18 +343,10 @@ export default async function handler(req: ReqWithBody, res: ServerResponse) {
 
     const ai = getAI();
     const cooldownUntil = loadTtsCooldownUntil();
-    const models: Array<
-      | "gemini-3.8-flash-lite-tts"
-      | "gemini-3.8-flash-tts"
-      | "gemini-2.5-flash-preview-tts"
-    > =
+    const models: Array<"gemini-3.8-flash-lite-tts" | "gemini-3.8-flash-tts"> =
       Date.now() < cooldownUntil
-        ? ["gemini-2.5-flash-preview-tts", "gemini-3.8-flash-tts"]
-        : [
-            "gemini-3.8-flash-lite-tts",
-            "gemini-2.5-flash-preview-tts",
-            "gemini-3.8-flash-tts",
-          ];
+        ? ["gemini-3.8-flash-tts"]
+        : ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
 
     let audioBase64: string | undefined;
     let lastErr: unknown;

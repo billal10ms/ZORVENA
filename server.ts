@@ -407,19 +407,13 @@ function ensureWavBase64(base64Audio: string): string {
 
 async function callTtsModel(
   ai: GoogleGenAI,
-  model:
-    | "gemini-3.8-flash-lite-tts"
-    | "gemini-3.8-flash-tts"
-    | "gemini-2.5-flash-preview-tts",
+  model: "gemini-3.8-flash-lite-tts" | "gemini-3.8-flash-tts",
   text: string,
   style: string,
   voiceName: "Charon" | "Kore"
 ): Promise<string> {
   const timeoutMs = model === "gemini-3.8-flash-lite-tts" ? 8000 : 18000;
-  const part =
-    model === "gemini-2.5-flash-preview-tts"
-      ? { text }
-      : { text, speechMetadata: { style } };
+  const part = { text, speechMetadata: { style } };
   const runCall = () =>
     withTimeoutAbort(timeoutMs, (abortSignal) =>
       ai.models.generateContent({
@@ -468,18 +462,10 @@ async function synthesizePartnerSpeech(
       ? "Warm, calm, articulate male English speaking coach with clear pronunciation"
       : "Warm, friendly, expressive female English speaking coach with clear pronunciation";
 
-  const models: Array<
-    | "gemini-3.8-flash-lite-tts"
-    | "gemini-3.8-flash-tts"
-    | "gemini-2.5-flash-preview-tts"
-  > =
+  const models: Array<"gemini-3.8-flash-lite-tts" | "gemini-3.8-flash-tts"> =
     Date.now() < cooldownState.ttsLiteCooldownUntil
-      ? ["gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"]
-      : [
-          "gemini-3.8-flash-lite-tts",
-          "gemini-3.8-flash-tts",
-          "gemini-2.5-flash-preview-tts",
-        ];
+      ? ["gemini-3.8-flash-tts"]
+      : ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
 
   let base64Audio: string | undefined;
   let lastErr: unknown;
@@ -583,10 +569,10 @@ async function generateJsonWithFallback(
   preferFlashLite = false
 ): Promise<string | undefined> {
   const baseOrder: Array<
-    "gemini-4-hydrogen" | "gemini-3.1-flash-lite" | "gemini-2.5-flash"
+    "gemini-4-hydrogen" | "gemini-3.1-flash-lite" | "gemini-3.8-flash"
   > = preferFlashLite
-    ? ["gemini-3.1-flash-lite", "gemini-4-hydrogen", "gemini-2.5-flash"]
-    : ["gemini-4-hydrogen", "gemini-3.1-flash-lite", "gemini-2.5-flash"];
+    ? ["gemini-3.1-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash"]
+    : ["gemini-4-hydrogen", "gemini-3.1-flash-lite", "gemini-3.8-flash"];
 
   const models =
     Date.now() < cooldownState.hydrogenCooldownUntil
@@ -597,11 +583,11 @@ async function generateJsonWithFallback(
     const model = models[i];
     try {
       const timeoutMs =
-        model === "gemini-2.5-flash"
-          ? 12000
+        model === "gemini-3.8-flash"
+          ? 14000
           : model === "gemini-4-hydrogen"
-            ? 8000
-            : 6000;
+            ? 10000
+            : 9000;
       const runOnce = () =>
         withTimeoutAbort(timeoutMs, (abortSignal) =>
           ai.models.generateContent({
@@ -612,9 +598,7 @@ async function generateJsonWithFallback(
             config: {
               ...(model === "gemini-4-hydrogen"
                 ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-                : model === "gemini-2.5-flash"
-                  ? { thinkingConfig: { thinkingBudget: 0 } }
-                  : {}),
+                : {}),
               systemInstruction,
               responseMimeType: "application/json",
               responseSchema,
