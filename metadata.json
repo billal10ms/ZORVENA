@@ -1,0 +1,6 @@
+{
+  "name": "SpeakPair",
+  "description": "Real-time AI speaking partner and grammar coach with Billal (male voice) and Sadia (female voice).",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
